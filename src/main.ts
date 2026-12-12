@@ -141,7 +141,9 @@ async function act(action: Action, now: number) {
   }
   await render()
   if (action.kind !== 'scroll') {
-    const saved = session && session.run.finishedAt === undefined ? { plan: session.plan, run: session.run } : null
+    // A finished run is saved with its finish time (loadRun skips it) rather than as an empty value,
+    // so a reload never brings a finished run back even if the bridge treats an empty value specially.
+    const saved = session ? { plan: session.plan, run: session.run } : null
     // Saving is separate from drawing: a failed save must not force a page rebuild.
     void serialized(() => timed(saveRun(saved, bridge))).catch(error => {
       console.error(`Could not save the running plan: ${error instanceof Error ? error.message : String(error)}`)
