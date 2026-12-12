@@ -142,7 +142,10 @@ async function act(action: Action, now: number) {
   await render()
   if (action.kind !== 'scroll') {
     const saved = session && session.run.finishedAt === undefined ? { plan: session.plan, run: session.run } : null
-    send(() => timed(saveRun(saved, bridge)))
+    // Saving is separate from drawing: a failed save must not force a page rebuild.
+    void serialized(() => timed(saveRun(saved, bridge))).catch(error => {
+      console.error(`Could not save the running plan: ${error instanceof Error ? error.message : String(error)}`)
+    })
   }
 }
 

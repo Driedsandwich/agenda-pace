@@ -237,12 +237,18 @@ function isSavedRun(value: unknown): value is SavedRun {
     && (run.finishedAt === undefined || Number.isFinite(run.finishedAt))
 }
 
+/** A run left behind (glasses taken off, app closed) is dropped this long after its planned finish. */
+export const STALE_AFTER_FINISH = 60 * 60_000
+
 /** The running plan, kept in the Even App storage so a reloaded WebView continues the same run. */
-export async function loadRun(bridge?: StorageBridge): Promise<SavedRun | undefined> {
+export async function loadRun(bridge?: StorageBridge, now = Date.now()): Promise<SavedRun | undefined> {
   const raw = await readSetting(RUN_KEY, bridge)
   if (!raw) return undefined
   const decoded: unknown = JSON.parse(raw)
-  return isSavedRun(decoded) && decoded.run.finishedAt === undefined ? decoded : undefined
+  if (!isSavedRun(decoded) || decoded.run.finishedAt !== undefined) return undefined
+  const plannedMinutes = decoded.plan.items.reduce((sum, item) => sum + item.minutes, 0)
+  const plannedFinish = decoded.run.startedAt + plannedMinutes * 60_000
+  return now - plannedFinish > STALE_AFTER_FINISH ? undefined : decoded
 }
 
 export function saveRun(saved: SavedRun | null, bridge?: StorageBridge): Promise<void> {

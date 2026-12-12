@@ -67,15 +67,31 @@ test('a running plan is saved to Even App storage and read back; finished or cle
   }
   const plan = starterPlans[1]
   const run = { planId: plan.id, startedAt: 1000, itemIndex: 2, itemStartedAt: [1000, 2000, 3000] }
+  const soon = 5000
   await saveRun({ plan, run }, bridge)
-  assert.deepEqual(await loadRun(bridge), { plan, run })
+  assert.deepEqual(await loadRun(bridge, soon), { plan, run })
 
   await saveRun({ plan, run: { ...run, finishedAt: 9000 } }, bridge)
-  assert.equal(await loadRun(bridge), undefined)
+  assert.equal(await loadRun(bridge, soon), undefined)
 
   await saveRun(null, bridge)
-  assert.equal(await loadRun(bridge), undefined)
+  assert.equal(await loadRun(bridge, soon), undefined)
 
   store.set('run', JSON.stringify({ plan, run: { ...run, itemIndex: 99 } }))
-  assert.equal(await loadRun(bridge), undefined)
+  assert.equal(await loadRun(bridge, soon), undefined)
+})
+
+test('a run left behind long after its planned finish is not restored', async () => {
+  const store = new Map()
+  const bridge = {
+    async setLocalStorage(key, value) { store.set(key, value); return true },
+    async getLocalStorage(key) { return store.get(key) ?? '' },
+  }
+  const plan = starterPlans[1]
+  const minutes = plan.items.reduce((sum, item) => sum + item.minutes, 0)
+  const run = { planId: plan.id, startedAt: 0, itemIndex: 0, itemStartedAt: [0] }
+  await saveRun({ plan, run }, bridge)
+  const finish = minutes * 60_000
+  assert.deepEqual(await loadRun(bridge, finish + 59 * 60_000), { plan, run })
+  assert.equal(await loadRun(bridge, finish + 61 * 60_000), undefined)
 })
