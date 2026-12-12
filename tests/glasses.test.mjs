@@ -50,7 +50,7 @@ test('B shows On time and a single-line item countdown', () => {
   const page = runPage(plan, startRun(plan, start), 0, 'B', start + 2000)
   validate(page)
   assert.equal(content(page, 'rowsTitle'), '▶ Check-in · 02:58 left')
-  assert.equal(content(page, 'status'), 'On time · ends 10:51 · 1/4')
+  assert.equal(content(page, 'status'), 'On time · ends 10:51 · 1/4 · tap: next')
   assert.equal(content(page, 'rowMinutes'), '3 min\n10 min\n12 min\n5 min')
 })
 
@@ -58,7 +58,7 @@ test('B shows ahead with the original end and item budgets', () => {
   const now = start + 2 * MINUTE
   const run = advanceRun(plan, startRun(plan, start), now)
   const page = runPage(plan, run, 0, 'B', now)
-  assert.equal(content(page, 'status'), '1 min ahead · ends 10:51 · 2/4')
+  assert.equal(content(page, 'status'), '1 min ahead · ends 10:51 · 2/4 · tap: next')
   assert.equal(content(page, 'rowMinutes'), '3 min\n10 min\n12 min\n5 min')
 })
 
@@ -68,7 +68,7 @@ test('B shows behind with the estimated finish while the item still has time lef
   const page = runPage(fixed, startRun(fixed, began), 0, 'B', began + 2000)
   validate(page)
   assert.equal(content(page, 'rowsTitle'), '▶ Check-in · 02:58 left')
-  assert.equal(content(page, 'status'), '3 min behind · est. 10:54 · 1/4')
+  assert.equal(content(page, 'status'), '3 min behind · est. 10:54 · 1/4 · tap: next')
 })
 
 test('B shows the current overrun and A retains its separate timer', () => {
@@ -76,7 +76,7 @@ test('B shows the current overrun and A retains its separate timer', () => {
   const now = start + 3 * MINUTE + 45_000
   const agenda = runPage(plan, run, 0, 'B', now)
   assert.equal(content(agenda, 'rowsTitle'), '▶ Check-in · +0:45 over')
-  assert.equal(content(agenda, 'status'), '1 min behind · est. 10:51 · 1/4')
+  assert.equal(content(agenda, 'status'), '1 min behind · est. 10:51 · 1/4 · tap: next')
   const timer = runPage(plan, run, 0, 'A', now)
   validate(timer)
   assert.equal(content(timer, 'current'), 'Check-in')
@@ -121,4 +121,11 @@ test('B keeps item 8 visible in a six-row window of ten items and marks hidden r
   assert.equal(content(page, 'rowsTitle'), '▶ Item 8 · 02:00 left')
   assert.deepEqual(viewsFor(long, run, 'B').map(view => view.kind), ['agenda', 'remaining', 'agenda'])
   for (const index of [1, 2]) validate(runPage(long, run, index, 'B', now))
+})
+
+test('the status line says what a tap does, and says finish on the last item', () => {
+  const plan = { id: 'p', name: 'P', items: [{ name: 'A', minutes: 1 }, { name: 'B', minutes: 1 }] }
+  const last = { planId: 'p', startedAt: 0, itemIndex: 1, itemStartedAt: [0, 60_000] }
+  const page = runPage(plan, last, 0, 'B', 60_000)
+  assert.match(content(page, 'status'), /2\/2 · tap: finish$/)
 })

@@ -105,7 +105,9 @@ export function planListPage(plans: Plan[]) {
 
 function status(pace: Pace, run: Run, total: number): string {
   const end = isBehind(pace.difference) ? `est. ${formatTime(pace.estimatedEnd)}` : formatEnd(pace.end)
-  return `${formatDifference(pace.difference)} · ${end} · ${run.itemIndex + 1}/${total}`
+  // First-look test: wearers could not tell what a tap does while a plan runs, so the status line says it.
+  const tap = run.itemIndex + 1 >= total ? 'tap: finish' : 'tap: next'
+  return `${formatDifference(pace.difference)} · ${end} · ${run.itemIndex + 1}/${total} · ${tap}`
 }
 
 function rows(items: Item[], start: number, current: number, adjusted: number[] | null) {
