@@ -1,6 +1,5 @@
 node_modules/
 dist/
-shots/
-shots_r2/
+shots*/
 *.ehpk
 .DS_Store

@@ -4,6 +4,8 @@ An Even Hub app for Even G2 smart glasses. Agenda Pace keeps a meeting, a talk o
 
 ![Running view](docs/img/run.png)
 
+![Behind: the remaining items are rebalanced](docs/img/behind.png)
+
 ## On the glasses
 
 - **Tap** a plan to start it. While it runs, **tap** to close the current item and move to the next one.
