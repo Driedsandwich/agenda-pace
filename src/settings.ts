@@ -215,3 +215,36 @@ export function mountSettings(
     },
   }
 }
+
+const RUN_KEY = 'run'
+
+export interface SavedRun {
+  plan: Plan
+  run: { planId: string; startedAt: number; itemIndex: number; itemStartedAt: number[]; finishedAt?: number }
+}
+
+function isSavedRun(value: unknown): value is SavedRun {
+  if (!value || typeof value !== 'object') return false
+  const { plan, run } = value as Partial<SavedRun>
+  if (!isPlanList([plan]) || !run || typeof run !== 'object') return false
+  return typeof run.planId === 'string'
+    && Number.isFinite(run.startedAt)
+    && Number.isInteger(run.itemIndex)
+    && run.itemIndex >= 0
+    && run.itemIndex < (plan as Plan).items.length
+    && Array.isArray(run.itemStartedAt)
+    && run.itemStartedAt.every(Number.isFinite)
+    && (run.finishedAt === undefined || Number.isFinite(run.finishedAt))
+}
+
+/** The running plan, kept in the Even App storage so a reloaded WebView continues the same run. */
+export async function loadRun(bridge?: StorageBridge): Promise<SavedRun | undefined> {
+  const raw = await readSetting(RUN_KEY, bridge)
+  if (!raw) return undefined
+  const decoded: unknown = JSON.parse(raw)
+  return isSavedRun(decoded) && decoded.run.finishedAt === undefined ? decoded : undefined
+}
+
+export function saveRun(saved: SavedRun | null, bridge?: StorageBridge): Promise<void> {
+  return writeSetting(RUN_KEY, saved ? JSON.stringify(saved) : '', bridge)
+}

@@ -7,7 +7,7 @@ import { planListPage, runPage, viewsFor, type Layout } from './glasses.ts'
 import { listenForInput, type Action } from './input.ts'
 import { advanceRun, startRun, type Plan, type Run } from './pace.ts'
 import { isPlanList, starterPlans } from './plans.ts'
-import { loadBigTimerView, loadPlans, mountSettings, saveBigTimerView, savePlans } from './settings.ts'
+import { loadBigTimerView, loadPlans, loadRun, mountSettings, saveBigTimerView, savePlans, saveRun } from './settings.ts'
 
 type Session = { run: Run; plan: Plan; view: number }
 type HostWindow = Window & SnapshotHost & { flutter_inappwebview?: { callHandler?: unknown } }
@@ -54,7 +54,9 @@ function serialized<T>(task: () => Promise<T>): Promise<T> {
 
 function send(task: () => Promise<unknown>) {
   void serialized(task).catch(error => {
-    if (!glassesStatus.textContent) console.error('Glasses update failed', error)
+    console.error(`Glasses update failed: ${error instanceof Error ? error.message : String(error)}`)
+    // Resynchronise: the next render rebuilds the whole page instead of patching text that may not have arrived.
+    rendered = undefined
     glassesStatus.textContent = 'Could not update the glasses.'
   })
 }
@@ -138,6 +140,10 @@ async function act(action: Action, now: number) {
     }
   }
   await render()
+  if (action.kind !== 'scroll') {
+    const saved = session && session.run.finishedAt === undefined ? { plan: session.plan, run: session.run } : null
+    send(() => timed(saveRun(saved, bridge)))
+  }
 }
 
 async function boot() {
@@ -160,6 +166,13 @@ async function boot() {
     console.error('Could not load the timer view', error)
   }
   if (parameter === 'A' || parameter === 'B') layout = parameter
+
+  try {
+    const savedRun = session ? undefined : await timed(loadRun(bridge))
+    if (savedRun && !session) session = { plan: savedRun.plan, run: savedRun.run, view: 0 }
+  } catch (error) {
+    console.error('Could not load the running plan', error)
+  }
   settings.setBigTimerView(layout === 'A')
   if (!bridge) return
 
@@ -173,12 +186,32 @@ async function boot() {
   } catch (error) {
     startupError = error
   }
+  if (startupError) {
+    // A reloaded WebView finds the glasses page already created: take it over with a rebuild instead.
+    try {
+      if (await timed(bridge.rebuildPageContainer(first.payload))) {
+        rendered = first
+        startupError = undefined
+      }
+    } catch (error) {
+      console.error('Could not rebuild the glasses page', error)
+    }
+  }
   pageStarted = true
 
   let tickQueued = false
+  let tickStartedAt = 0
   const timer = setInterval(() => {
+    if (tickQueued && Date.now() - tickStartedAt > 8000) {
+      // A bridge call never settled: release the queue so the countdown keeps moving, and rebuild the page.
+      console.error('Glasses update stalled; rebuilding the page')
+      queue = Promise.resolve()
+      rendered = undefined
+      tickQueued = false
+    }
     if (!session || session.run.finishedAt !== undefined || tickQueued) return
     tickQueued = true
+    tickStartedAt = Date.now()
     send(async () => {
       try {
         await render()

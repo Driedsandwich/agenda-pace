@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { backgroundState } from '../src/background.ts'
 import { starterPlans } from '../src/plans.ts'
-import { loadBigTimerView, loadPlans, saveBigTimerView, savePlans } from '../src/settings.ts'
+import { loadBigTimerView, loadPlans, loadRun, saveBigTimerView, savePlans, saveRun } from '../src/settings.ts'
 
 test('host snapshot serializes run and plans and replays them in a fresh WebView', () => {
   const host = {}
@@ -57,4 +57,25 @@ test('Big timer view starts off and persists separately from saved plans', async
   assert.deepEqual(await loadPlans(bridge), starterPlans)
   await saveBigTimerView(false, bridge)
   assert.equal(await loadBigTimerView(bridge), false)
+})
+
+test('a running plan is saved to Even App storage and read back; finished or cleared runs are not', async () => {
+  const store = new Map()
+  const bridge = {
+    async setLocalStorage(key, value) { store.set(key, value); return true },
+    async getLocalStorage(key) { return store.get(key) ?? '' },
+  }
+  const plan = starterPlans[1]
+  const run = { planId: plan.id, startedAt: 1000, itemIndex: 2, itemStartedAt: [1000, 2000, 3000] }
+  await saveRun({ plan, run }, bridge)
+  assert.deepEqual(await loadRun(bridge), { plan, run })
+
+  await saveRun({ plan, run: { ...run, finishedAt: 9000 } }, bridge)
+  assert.equal(await loadRun(bridge), undefined)
+
+  await saveRun(null, bridge)
+  assert.equal(await loadRun(bridge), undefined)
+
+  store.set('run', JSON.stringify({ plan, run: { ...run, itemIndex: 99 } }))
+  assert.equal(await loadRun(bridge), undefined)
 })

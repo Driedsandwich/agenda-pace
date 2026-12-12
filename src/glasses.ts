@@ -117,7 +117,7 @@ function rows(items: Item[], start: number, current: number, adjusted: number[] 
   ))
   const minutes = items.map((item, index) => {
     const suggested = adjusted?.[start + index - current - 1]
-    const amount = suggested === undefined ? `${item.minutes}` : `${item.minutes}→${suggested}`
+    const amount = suggested === undefined || suggested === item.minutes ? `${item.minutes}` : `${item.minutes}→${suggested}`
     return fitLine(amount, timeWidth - 2 * PADDING, '', ' min')
   })
   return [
